@@ -17,7 +17,7 @@ const connection = require("../electron/server-connection.cjs") as {
 
 describe("shared server address", () => {
 	it("keeps one bare origin, adding http:// to host:port", () => {
-		assert.equal(connection.serverOrigin(" 100.91.187.207:3781 "), "http://100.91.187.207:3781");
+		assert.equal(connection.serverOrigin(" 100.64.0.10:3781 "), "http://100.64.0.10:3781");
 		assert.equal(connection.serverOrigin("https://learn.example.com/"), "https://learn.example.com");
 		for (const bad of ["", "  ", null, 3, "ftp://host", "file:///etc/passwd", "javascript:alert(1)", "http://user:pw@host", "http://host/path", "http://host/?a=1", "http://"]) {
 			assert.throws(() => connection.serverOrigin(bad), String(bad));
