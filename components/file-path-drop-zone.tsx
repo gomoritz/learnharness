@@ -35,7 +35,14 @@ export function FilePathDropZone({ children, className, onContentRoot }: {
 	const hasFiles = (event: React.DragEvent) => Array.from(event.dataTransfer.types).includes("Files");
 	/** A dropped folder has no uploadable content; its entry type says so. */
 	const upload = async (files: File[], folders: number, focused: HTMLElement | null) => {
+		const page = window.location.pathname;
 		const { paths, error } = files.length ? await uploadFiles(files, setNotice) : { paths: [], error: "" };
+		// Without its editor the primary input would take the paths, but after
+		// navigation that is another chat's draft.
+		if (paths.length > 0 && !focused?.isConnected && window.location.pathname !== page) {
+			setNotice("Not attached: you left the page before the upload finished. Drop the files again.");
+			return;
+		}
 		const placed = paths.length === 0 || insertPaths(paths, focused);
 		setNotice(!placed ? "Open a chat to attach files." : error || (folders ? "Folders can't be uploaded. Drop files instead." : ""));
 	};

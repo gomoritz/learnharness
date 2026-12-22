@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
+import { once } from "node:events";
 import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
 import { createRequire } from "node:module";
+import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, it } from "node:test";
@@ -62,6 +65,25 @@ describe("reaching the shared server", () => {
 		assert.equal(await attempt([false], [1]).result, "changed");
 		const cancelled = attempt([false, true], [1], { askServer: async () => false });
 		assert.equal(await cancelled.result, "ready");
+	});
+	it("asks before probing again after a failed page load, so a server that answers cannot cause a reload loop", async () => {
+		const { result, shown } = attempt([true], [0], { loadFailed: true });
+		assert.equal(await result, "ready");
+		assert.equal(shown.length, 1);
+	});
+	it("names the address a server redirects to instead of loading it", async () => {
+		const server = createServer((request, response) => {
+			response.writeHead(302, { location: request.url === "/" ? "https://login.example.com/start" : "/" }).end();
+		}).listen(0, "127.0.0.1");
+		await once(server, "listening");
+		const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+		try {
+			const details: string[] = [];
+			const dialog = { showMessageBox: async ({ detail }: { detail: string }) => { details.push(detail); return { response: 2 }; } };
+			assert.equal(await connection.reachServer(url, { dialog, askServer: async () => true }), "quit");
+			assert.match(details[0]!, /redirects to https:\/\/login\.example\.com\./);
+			assert.equal(await connection.reachServer(`${url}/same-origin`, { dialog, askServer: async () => true }), "ready");
+		} finally { server.close(); }
 	});
 	it("an application quit wins over a late success", async () => {
 		const controller = new AbortController();

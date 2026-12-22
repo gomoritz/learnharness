@@ -39,14 +39,16 @@ async function fixture({ desktop = true } = {}) {
 	let folderResult: string | null | Error = null;
 	let byteReads = 0;
 	let sends = 0;
-	const uploads: { url: string; body: unknown }[] = [];
+	const uploads: { url: string; body: unknown; signal?: AbortSignal | null }[] = [];
 	let reply: () => Response | Promise<Response> = () => Response.json({ path: `/data/uploads/${uploads.length}/file.pdf` });
 	let value = "readthis";
 	const previous = new Map<string, PropertyDescriptor | undefined>();
 	for (const [name, next] of Object.entries({
 		React, window: win, document: doc, Node: win.Node, HTMLElement: win.HTMLElement, Element: win.Element,
 		Event: win.Event, CustomEvent: win.CustomEvent, IS_REACT_ACT_ENVIRONMENT: true, innerWidth: 1000, innerHeight: 800,
-		fetch: async (url: string, init: RequestInit) => { uploads.push({ url, body: init.body }); return reply(); },
+		fetch: async (url: string, init: RequestInit) => { uploads.push({ url, body: init.body, signal: init.signal });
+			return Promise.race([reply(), new Promise<never>((_resolve, reject) => { init.signal?.addEventListener("abort", () => reject(init.signal!.reason)); })]);
+		},
 	})) {
 		previous.set(name, Object.getOwnPropertyDescriptor(globalThis, name));
 		Object.defineProperty(globalThis, name, { configurable: true, writable: true, value: next });
@@ -306,6 +308,26 @@ describe("composer attach button", () => {
 		assert.equal(f.button.getAttribute("aria-disabled"), "false");
 		assert.equal(f.doc.querySelector('[role="status"]'), null);
 		assert.equal(f.sends, 0);
+	});
+
+	it("browser: Send waits for a running upload, and leaving the composer cancels it", async () => {
+		const f = await fixture({ desktop: false });
+		let finish!: (response: Response) => void;
+		f.setReply(() => new Promise<Response>((resolve) => { finish = resolve; }));
+		const form = f.doc.querySelector("form")!, send = f.doc.querySelector<HTMLButtonElement>('button[aria-label="Send"]')!;
+		const submit = () => act(async () => { form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })); });
+		f.caret(4);
+		await f.pick([f.file("slides.pdf")]);
+		assert.equal(send.disabled, true);
+		await submit();
+		assert.equal(f.sends, 0);
+		await act(async () => { finish(Response.json({ path: "/data/uploads/1/slides.pdf" })); });
+		assert.equal(send.disabled, false);
+		await submit();
+		assert.deepEqual([f.sends, f.value], [1, "read `/data/uploads/1/slides.pdf` this"]);
+		await f.pick([f.file("late.pdf")]);
+		await cleanup!(); cleanup = undefined;
+		assert.equal(f.uploads[1]!.signal?.aborted, true);
 	});
 
 	it("browser: a running upload shows progress and blocks a second pick; a failure is named and leaves the draft", async () => {

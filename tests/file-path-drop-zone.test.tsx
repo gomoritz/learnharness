@@ -30,6 +30,9 @@ async function fixture({ desktop = true, claimed = true, onContentRoot }: {
 	};
 	Object.assign(doc, { getSelection: () => selection, oninput: null });
 	win.HTMLElement.prototype.focus = function () { active = this; };
+	const page = { pathname: "/chat/one" };
+	let hold: Promise<void> | undefined;
+	Object.defineProperty(win, "location", { configurable: true, value: page });
 	const resolved: File[] = [];
 	const backingPaths = new Map<File, string | Error>();
 	const appends: string[] = [];
@@ -51,7 +54,9 @@ async function fixture({ desktop = true, claimed = true, onContentRoot }: {
 		fetch: async (url: string) => {
 			uploads++;
 			if (desktop) throw new Error("No network expected for file drops");
-			return Response.json({ path: `/data/uploads/${uploads}/${new URL(url, "http://x").searchParams.get("name")}` });
+			const id = uploads;
+			await hold;
+			return Response.json({ path: `/data/uploads/${id}/${new URL(url, "http://x").searchParams.get("name")}` });
 		},
 	})) {
 		previous.set(name, Object.getOwnPropertyDescriptor(globalThis, name));
@@ -108,6 +113,7 @@ async function fixture({ desktop = true, claimed = true, onContentRoot }: {
 		return event;
 	}
 	return {
+		page, holdUploads(until: Promise<void>) { hold = until; },
 		doc, editor, appends, resolved, file, transfer, event,
 		get value() { return value; },
 		get status() { return doc.querySelector('[role="status"]')?.textContent ?? ""; },
@@ -185,6 +191,19 @@ test("browser drop without a focused editor uses the primary input; without any 
 	const idle = await fixture({ desktop: false, claimed: false });
 	await idle.event("drop", idle.transfer([idle.file("notes.pdf")]));
 	assert.match(idle.status, /Open a chat to attach files/);
+});
+
+test("an upload that finishes after navigation never enters the next page's draft", async () => {
+	const f = await fixture({ desktop: false });
+	let release!: () => void;
+	f.holdUploads(new Promise((resolve) => { release = resolve; }));
+	await f.event("drop", f.transfer([f.file("notes.pdf")]));
+	assert.match(f.status, /Uploading notes\.pdf/);
+	f.page.pathname = "/chat/two";
+	await act(async () => { release(); });
+	assert.deepEqual(f.appends, []);
+	assert.equal(f.value, "readthis");
+	assert.match(f.status, /Not attached: you left the page/);
 });
 
 test("mixed files and directories retain one original path each in drop order; invalid paths are skipped", async () => {

@@ -37,6 +37,7 @@ describe("attachment uploads", () => {
 		assert.equal(uploadFileName("..\\x"), "_x");
 		assert.equal(uploadFileName(".env"), "env");
 		assert.equal(uploadFileName("a\n`b`.pdf"), "a__b_.pdf");
+		assert.equal(uploadFileName("a\u2028b\u2029.pdf"), "a_b_.pdf");
 		for (const empty of [null, "", "..", " . "]) assert.equal(uploadFileName(empty), "file");
 		const long = uploadFileName(`${"ü".repeat(400)}.pdf`);
 		assert.ok(Buffer.byteLength(long) <= 200 && long.endsWith("ü.pdf"));

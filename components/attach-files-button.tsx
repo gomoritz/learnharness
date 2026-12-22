@@ -6,7 +6,7 @@ import { PaperclipIcon } from "lucide-react";
 import { directoryReferencePath, quoteFilePath } from "@/src/core";
 import { Hint } from "@/components/ui/hint";
 import { INSERT_FILE_PATHS_EVENT } from "@/components/path-input";
-import { hasLocalPaths, uploadFiles } from "@/components/upload-files";
+import { hasLocalPaths, uploadFiles, useUploading } from "@/components/upload-files";
 import { InteractionLayerOwner, useInteractionLayer, useInteractionLayers, useOptionalInteractionLayers } from "./interaction-layers";
 import { INTERACTION_LAYER_Z_BASE } from "./host-dialog";
 import { isInteractionScopeEligible } from "./plugin-input-focus";
@@ -90,7 +90,10 @@ export function AttachFilesButton({ editorRef }: { editorRef: React.RefObject<HT
 	const choosingFolder = useRef(false);
 	const [open, setOpen] = useState(false);
 	const [notice, setNotice] = useState("");
-	const [uploading, setUploading] = useState(false);
+	const uploading = useUploading();
+	// Leaving the composer cancels its upload: nothing could receive the paths.
+	const upload = useRef<AbortController | null>(null);
+	useEffect(() => () => upload.current?.abort(), []);
 	const [placement, setPlacement] = useState<ReturnType<typeof attachmentPopupPlacement> | null>(null);
 	const positioned = placement !== null;
 	// Like MenuShell, portal to body with viewport-capped, reanchored placement.
@@ -148,9 +151,8 @@ export function AttachFilesButton({ editorRef }: { editorRef: React.RefObject<HT
 		let paths: string[];
 		if (resolve) ({ paths } = pathsForFiles(files, resolve));
 		else {
-			setUploading(true);
-			const result = await uploadFiles(files, setNotice);
-			setUploading(false);
+			upload.current = new AbortController();
+			const result = await uploadFiles(files, setNotice, upload.current.signal);
 			setNotice(result.error);
 			paths = result.paths;
 		}

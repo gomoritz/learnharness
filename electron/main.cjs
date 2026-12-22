@@ -425,7 +425,7 @@ function createWindow(url, beforeLoad) {
 		win.webContents.on("did-fail-load", (_event, code, _description, _target, isMainFrame) => {
 			if (!isMainFrame || code === -3) return; // -3: superseded navigation
 			win.show();
-			void connectRemote(win).then((ready) => { if (ready && !win.isDestroyed()) void win.loadURL(url); });
+			void connectRemote(win, true).then((ready) => { if (ready && !win.isDestroyed()) void win.loadURL(url); });
 		});
 	}
 	void win.loadURL(url);
@@ -677,12 +677,12 @@ async function useLocalServer() {
 }
 
 /** True once the shared server answers; otherwise the app is quitting. */
-async function connectRemote(parent) {
+async function connectRemote(parent, loadFailed = false) {
 	const startup = new AbortController();
 	const cancel = () => startup.abort(new Error("Connection cancelled by application quit"));
 	app.once("before-quit", cancel);
 	try {
-		const outcome = await reachServer(remoteServer, { dialog, signal: startup.signal, parent, askServer: () => changeServer(parent) });
+		const outcome = await reachServer(remoteServer, { dialog, signal: startup.signal, parent, loadFailed, askServer: () => changeServer(parent) });
 		log(`shared server ${remoteServer}: ${outcome}`);
 		if (outcome === "quit" && !startup.signal.aborted) app.quit();
 		return outcome === "ready";

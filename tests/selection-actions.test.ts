@@ -36,18 +36,23 @@ describe("observeSelectionActions with touch", () => {
 		const element = document.querySelector("main") as unknown as HTMLElement;
 		mock.timers.enable({ apis: ["setTimeout"] });
 		Object.assign(window, { setTimeout: globalThis.setTimeout, clearTimeout: globalThis.clearTimeout,
-			requestAnimationFrame: (run: () => void) => { run(); return 1; }, cancelAnimationFrame() {} });
+			requestAnimationFrame: (run: () => void) => globalThis.setTimeout(run, 1), cancelAnimationFrame: globalThis.clearTimeout });
+		const settle = () => { mock.timers.tick(1); mock.timers.tick(1); }; // delay, then frame
 		const seen: unknown[] = [], dismissed: string[] = [];
 		const observer = observeSelectionActions({ element, getActionElement: () => null, restoreAfterScroll: true,
 			onSelection: (pointer) => seen.push(pointer), onDismiss: (reason) => dismissed.push(reason) });
 		const fire = (type: string, pointerType?: string) => element.dispatchEvent(Object.assign(new window.Event(type, { bubbles: true }), { pointerType, button: 0 }) as unknown as Event);
-		fire("pointerdown", "mouse"); observer.selectionChanged(); mock.timers.tick(1);
+		fire("pointerdown", "mouse"); observer.selectionChanged(); settle();
 		assert.equal(seen.length, 0, "a mouse drag reports on release");
-		fire("mouseup"); mock.timers.tick(1);
+		fire("mouseup"); settle();
 		assert.equal(seen.length, 1);
 		fire("pointerdown", "touch"); dismissed.length = 0;
-		observer.selectionChanged(); fire("contextmenu", "touch"); mock.timers.tick(1);
+		observer.selectionChanged(); fire("contextmenu", "touch"); settle();
 		assert.deepEqual([seen.length, dismissed], [2, []]);
+		fire("pointerdown", "touch"); fire("scroll");
+		assert.deepEqual(dismissed, ["cancel"], "a touch scroll hides the toolbar");
+		mock.timers.tick(150); settle();
+		assert.equal(seen.length, 3, "and it returns once scrolling settles");
 		observer.dispose(); mock.timers.reset();
 	});
 });

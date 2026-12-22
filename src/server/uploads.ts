@@ -26,7 +26,7 @@ class UploadTooLargeError extends Error {}
  * leading dot too (dotfiles such as .env are refused by the file tools). */
 export function uploadFileName(raw: string | null): string {
 	const cleaned = (raw ?? "").normalize("NFC")
-		.replace(/[\x00-\x1f\x7f-\x9f/\\:*?"<>|`]/g, "_")
+		.replace(/[\x00-\x1f\x7f-\x9f\u2028\u2029/\\:*?"<>|`]/g, "_")
 		.replace(/^[.\s]+|[.\s]+$/g, "");
 	if (!cleaned) return "file";
 	if (Buffer.byteLength(cleaned) <= MAX_NAME_BYTES) return cleaned;

@@ -95,9 +95,11 @@ export function observeSelectionActions({ element, getActionElement, restoreAfte
 
 	const pointerDownCapture = (event: PointerEvent) => {
 		if (onAction(event.target)) { clearPending(); clearScroll(); return; }
-		if (shown || timer !== undefined || frame !== undefined || scrollTimer !== undefined) dismiss("interaction");
 		touch = event.pointerType === "touch";
+		// A touch may start a scroll, which keeps the selection. If it clears the
+		// selection instead, selectionchange hides the toolbar.
 		if (touch) { pointerDown = gesture = false; return; }
+		if (shown || timer !== undefined || frame !== undefined || scrollTimer !== undefined) dismiss("interaction");
 		pointerDown = true;
 		const target = event.target as Element | null;
 		gesture = event.button === 0 && !event.defaultPrevented && element.contains(target) && !target?.closest("button, [role=button]");

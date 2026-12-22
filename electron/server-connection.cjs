@@ -63,14 +63,24 @@ function askForServer({ BrowserWindow, profile, parent }) {
 }
 
 /** Retry until the server answers. Never falls back to local data on its own.
+ * `loadFailed` asks before probing again: the page just failed to load, and a
+ * probe that succeeds anyway would reload in an endless loop.
  * Resolves "ready", "changed" (relaunch) or "quit". */
-async function reachServer(url, { dialog, signal, askServer, parent, wait = waitForDevServer, timeoutMs = 8000 }) {
-	for (;;) {
-		try { await wait(url, { signal, timeoutMs }); return signal?.aborted ? "quit" : "ready"; }
-		catch { if (signal?.aborted) return "quit"; }
+async function reachServer(url, { dialog, signal, askServer, parent, loadFailed = false, wait = waitForDevServer, timeoutMs = 8000 }) {
+	for (let probe = !loadFailed; ; probe = true) {
+		let redirect = null;
+		if (probe) {
+			try {
+				redirect = await wait(url, { signal, timeoutMs });
+				if (!signal?.aborted && !redirect) return "ready";
+			} catch { /* unreachable: ask below */ }
+			if (signal?.aborted) return "quit";
+		}
 		const options = {
 			type: "warning", message: "Can't reach the LearnHarness server",
-			detail: `${url}\n\nCheck that the server is running and that this Mac is connected to its network.`,
+			detail: redirect
+				? `${url}\n\nThis address redirects to ${redirect}. Enter the server's own address instead.`
+				: `${url}\n\nCheck that the server is running and that this Mac is connected to its network.`,
 			buttons: ["Retry", "Change Server…", "Quit"], defaultId: 0, cancelId: 2,
 		};
 		const { response } = await (parent ? dialog.showMessageBox(parent, options) : dialog.showMessageBox(options));
