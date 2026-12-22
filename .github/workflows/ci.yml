@@ -40,9 +40,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # Standard macos-15 runners are Apple Silicon (not macos-15-intel).
-          - os: macos-15
-            platform: mac-arm64
+          # No macOS job in this fork: hosted runners are often unavailable. The
+          # Mac server build and smoke test run on each deployment instead.
           - os: windows-2025
             platform: windows-x64
           - os: ubuntu-24.04

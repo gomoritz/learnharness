@@ -20,7 +20,9 @@ export const metadata: Metadata = {
 	title: "Learning Harness",
 	description: "A teacher agent with a memory — sessions, quizzes, and a knowledge graph of what you know.",
 	icons: { apple: "/apple-icon.png" },
-	// Home-screen app on iPhone; the manifest link itself is in <head> below.
+	// Home-screen app on iPhone. Deliberately no web manifest: with one, iOS
+	// shows a blank page when a sign-in proxy redirects the start page to
+	// another origin. With these tags alone, the sign-in opens inside the app.
 	appleWebApp: { capable: true, title: "LearnHarness", statusBarStyle: "default" },
 };
 
@@ -43,8 +45,6 @@ export default async function RootLayout({ children }: { children: React.ReactNo
 			{/* "system" theme: the OS decides — both palettes ride a media
 			    query and the script sets the dark/light class before paint. */}
 			<head>
-				{/* With credentials: a sign-in proxy in front would refuse it otherwise. */}
-				<link rel="manifest" href="/manifest.webmanifest" crossOrigin="use-credentials" />
 				{mode === null && <>
 					<script dangerouslySetInnerHTML={{ __html: SYSTEM_MODE_SCRIPT }} />
 					<style dangerouslySetInnerHTML={{ __html: systemCss }} />

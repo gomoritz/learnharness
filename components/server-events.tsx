@@ -42,10 +42,10 @@ const RETRY_MS = 5_000;
  *  file is enough: a sign-in proxy guards every path. */
 async function probeServer(): Promise<"ok" | "signed-out" | "down"> {
 	try {
-		const response = await fetch("/manifest.webmanifest", { cache: "no-store", redirect: "manual" });
+		const response = await fetch("/apple-icon.png", { cache: "no-store", redirect: "manual" });
 		if (response.type === "opaqueredirect" || response.status === 401 || response.status === 403) return "signed-out";
 		if (!response.ok) return "down";
-		return response.headers.get("content-type")?.includes("json") ? "ok" : "signed-out";
+		return response.headers.get("content-type")?.startsWith("image/") ? "ok" : "signed-out";
 	} catch {
 		return "down";
 	}

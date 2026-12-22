@@ -119,11 +119,11 @@ describe("openEventsChannel (reconnect after EventSource gave up)", () => {
 		fail(state: number) { this.readyState = state; this.onerror?.(); }
 	}
 	const settle = async () => { for (let i = 0; i < 5; i++) await Promise.resolve(); };
-	const manifest = () => new Response("{}", { headers: { "content-type": "application/manifest+json" } });
+	const icon = () => new Response("", { headers: { "content-type": "image/png" } });
 
 	async function withChannel(run: (context: { reply: (next: () => Response | Promise<Response>) => void; probes: () => number; signedOut: boolean[]; source: NotifySource }) => Promise<void>) {
 		const saved = { EventSource: globalThis.EventSource, document: globalThis.document, fetch: globalThis.fetch };
-		let next: () => Response | Promise<Response> = manifest, probes = 0;
+		let next: () => Response | Promise<Response> = icon, probes = 0;
 		FakeEventSource.all = [];
 		mock.timers.enable({ apis: ["setTimeout", "Date"], now: 1_000_000 });
 		Object.assign(globalThis, {
@@ -151,7 +151,7 @@ describe("openEventsChannel (reconnect after EventSource gave up)", () => {
 		FakeEventSource.all[0]!.fail(2);
 		await settle();
 		assert.equal(FakeEventSource.all.length, 1);
-		reply(manifest);
+		reply(icon);
 		mock.timers.tick(5_000);
 		await settle();
 		assert.equal(FakeEventSource.all.length, 2);
