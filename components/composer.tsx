@@ -5,6 +5,7 @@ import { ArrowRightIcon, CornerDownLeftIcon, SquareIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { PathInput } from "@/components/path-input";
 import { AttachFilesButton } from "@/components/attach-files-button";
+import { useUploading } from "@/components/upload-files";
 import { useOptionalInteractionLayers } from "./interaction-layers";
 import { isInteractionScopeEligible } from "./plugin-input-focus";
 import { LearnerImageStrip, useLearnerImageClipboard, type LearnerImageClipboard } from "./learner-image-clipboard";
@@ -169,9 +170,11 @@ export function Composer({
 	const local = useLearnerImageClipboard(clipboard === undefined && !starting);
 	const images = clipboard === false ? undefined : clipboard ?? local;
 	const canSend = sendAllowed && (canSendWithoutImages || !!images?.images.length);
+	const uploading = useUploading();
 	const act = () => {
 		if (starting) return;
 		const action = enterAction({ busy, canSend, nextProblem });
+		if (action === "send" && uploading) return; // the file belongs to this message
 		if (action === "stop") onStop();
 		else if (action === "send") onSend(images?.capture);
 		else if (action === "next") onNext?.();
@@ -252,7 +255,7 @@ export function Composer({
 					<button
 						type="submit"
 						aria-label={busy && !canSend ? "Stop" : sendLabel}
-						disabled={starting || (!busy && !canSend)}
+						disabled={starting || (canSend ? uploading : !busy)}
 						className={cn(
 							"flex size-10 shrink-0 items-center justify-center rounded-[10px] transition-colors",
 							busy && !canSend
