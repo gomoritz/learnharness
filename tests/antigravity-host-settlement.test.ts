@@ -64,6 +64,8 @@ rl.on('line', async line => {
    }
    const response = await fetch(server.url,{method:'POST',headers:{'Content-Type':'application/json',Authorization:server.headers[0].value},body:JSON.stringify({jsonrpc:'2.0',id:1,method:'tools/call',params:{name:'ask_user_question',arguments:{question:'What next?'}}})});
    const tool = (await response.json()).result;
+   if (prompt.includes('Unconfirmed exit')) process.exit(0);
+   if (prompt.includes('Unconfirmed silence')) return;
    reply({stopReason:tool?.isError?'refusal':'cancelled',usage:{inputTokens:4,outputTokens:2,totalTokens:6}});
  } else if (method === 'session/close') reply({});
 });
@@ -420,6 +422,23 @@ test("fresh handoff keeps the entire answered sibling batch even if its assistan
    assert.equal(wire.split(continueText).length - 1, 1);
    assert.deepEqual(continued.messages.slice(0, prior.length), prior);
    assert.equal(continued.messages.filter(message => message.role === "toolResult" && message.toolCallId === secondCall.id).length, 1);
+ } finally { await closeLiveAcpSession(chat.id); }
+});
+
+for (const end of ["exit", "silence"] as const) test(`a saved question stays answerable when AGY ends in ${end} instead of confirming the stop`, { timeout: 30_000 }, async () => {
+ const chat = newSession();
+ try {
+   await pose(chat.id, `Unconfirmed ${end}`);
+   const saved = chatStore.getChat(chat.id)!;
+   assert.equal(turnFailure(chat.id), undefined);
+   assert(!saved.messages.some(message => message.role === "assistant" && message.stopReason === "error"));
+   assert.equal(saved.antigravityResume, undefined, "the unconfirmed native session is never resumed");
+   const question = danglingQuestionOf(projectNativePoseMessages(saved));
+   assert(question);
+   const before = readFileSync(log, "utf8").length;
+   await continueWithNative(chat.id, questionAnswer(question.toolCallId));
+   const methods = readFileSync(log, "utf8").slice(before).split("\n").filter(method => method === "session/new" || method === "session/resume");
+   assert.deepEqual(methods, ["session/new"], "the answer rebuilds from the saved history");
  } finally { await closeLiveAcpSession(chat.id); }
 });
 

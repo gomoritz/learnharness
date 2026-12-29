@@ -469,6 +469,11 @@ export interface AcpFrontendOptions {
 		tutoringReplay?: true;
 		/** Report this scoped local refusal before the host settles ownership. */
 		onReplayRefused?: (refusal: LessonReplayRefusal) => void;
+		/** The turn ended with a complete built-in question, but AGY did not
+		 * confirm the stop. Its process is gone and there is no reference, so
+		 * the answer starts from the saved history. Without this callback the
+		 * turn fails instead. */
+		onQuestionUnconfirmed?: () => void;
 		omitHistoryIndices?: ReadonlySet<number>;
 		/** Main host's already validated sibling calls and real saved results. */
 		requiredBatch?: { calls: readonly PluginQuestionOccurrence[]; resultMessageIds: readonly string[] };
@@ -1448,6 +1453,8 @@ export function createAcpFrontendAgent(base: Agent, onUsageOrOpts?: ((usage: Ass
 				// A lost transport can't settle a guarded prompt. Keep only a
 				// previously admitted foreground prefix, never its partial output.
 				state.messages = [...(foregroundPrefix ?? initialMessages)];
+			} else if (pendingQuestion && retired && !signal.aborted && opts.historyHandoff?.onQuestionUnconfirmed && hasAuthority()) {
+				opts.historyHandoff.onQuestionUnconfirmed();
 			} else if (hasAuthority() && (!appStopped || signal.aborted || uncertain)) {
 				try { await finishTurn(await flushAssistant(signal.aborted ? "aborted" : "error", failure instanceof Error ? failure.message : String(failure))); }
 				catch (settlementError) { if (!revoked) throw settlementError; }

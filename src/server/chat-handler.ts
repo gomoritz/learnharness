@@ -870,6 +870,7 @@ export async function handleChatInput(
 	const selectedPracticeSession = sessionKind.status === "plugin" && sessionKind.binding.shape === "practice" && sessionKind.binding.lifecycle === "selected";
 	const nativeInputs = nativeAcp ? new NativeConfirmedInputs(guardedAutomatic ? record.messages : agentMessages) : undefined;
 	let nativeWorkRevoked = false;
+	let questionUnconfirmed = false;
 	let guardedNativeOutput = guardedAutomatic;
 	let foregroundNativeCount = 0;
 	const rememberForegroundPrefix = (prefix?: readonly AgentMessage[]) => {
@@ -916,6 +917,7 @@ export async function handleChatInput(
 				historyHandoff: {
 					inputStart, tutoringReplay: true, requiredBatch,
 					onReplayRefused: () => requireForegroundTurn(chatId),
+					onQuestionUnconfirmed: () => { questionUnconfirmed = true; },
 				},
 				...(assertNativeWork ? {
 					authority: guardedAutomatic ? { assertCurrent: assertNativeWork, signal: sessionSignal } : undefined,
@@ -1291,7 +1293,9 @@ export async function handleChatInput(
 				try {
 					if (nativeAcp) {
 						const selection = { modelId: engine.model.id, thinkingLevel: engine.level ?? "off" } as const;
-						if (!selectedPracticeSession) settleNativeResume(stores.chatStore, chatId, selection, isAborted, stamped);
+						// Nothing to resume: the answer rebuilds from the saved record.
+						if (questionUnconfirmed) void closeLiveAcpSession(chatId);
+						else if (!selectedPracticeSession) settleNativeResume(stores.chatStore, chatId, selection, isAborted, stamped);
 						else {
 							// Selected ACKs were verified above; the old warm fingerprint
 							// does not bind them. Native poses still get the usual
