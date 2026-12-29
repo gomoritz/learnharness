@@ -195,7 +195,8 @@ export function mountSheet(container: HTMLElement, ctx: PluginFrontendContext, s
     const context = inkContext();
     // A lost context has no usable bitmap or world transform. Keep collecting
     // input, but never remember failed paint commands as a current display.
-    if (context.isContextLost()) { painted = undefined; livePainted = undefined; return; }
+    // Safari has no isContextLost, whatever the DOM types say.
+    if (context.isContextLost?.()) { painted = undefined; livePainted = undefined; return; }
     if (painted && painted.draftId === draft.id && painted.color === draft.color && painted.originX === view.origin.x &&
       painted.originY === view.origin.y && painted.zoom === view.zoom && painted.pixelsWide === canvas.width && painted.pixelsHigh === canvas.height) {
       if (target === painted.visible) return;
@@ -322,6 +323,8 @@ export function mountSheet(container: HTMLElement, ctx: PluginFrontendContext, s
   // Do not preventDefault on loss: the browser owns automatic restoration.
   canvas.addEventListener("contextlost", () => { painted = undefined; livePainted = undefined; }, { signal });
   canvas.addEventListener("contextrestored", render, { signal });
+  // On iPadOS, Scribble otherwise claims Apple Pencil strokes as handwriting.
+  canvas.addEventListener("touchstart", event => event.preventDefault(), { signal, passive: false });
   canvas.addEventListener("pointerdown", down, { signal });
   canvas.addEventListener("pointermove", move, { signal });
   for (const name of ["pointerup", "pointercancel", "lostpointercapture"] as const) canvas.addEventListener(name, finish, { signal });

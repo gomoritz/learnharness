@@ -27,7 +27,8 @@ it("a fresh hidden pad prepares only when shown and cancels pending capture when
 		clientHeight: { configurable: true, get: () => measurable ? 600 : 0 },
 	});
 	Object.defineProperty(window.HTMLCanvasElement.prototype, "getContext", { value() {
-		return { canvas: this, isContextLost: () => false, resetTransform() {}, clearRect() {}, setTransform() {} };
+		// No isContextLost: Safari has none, and the pad must still paint there.
+		return { canvas: this, resetTransform() {}, clearRect() {}, setTransform() {} };
 	} });
 	const replaced = Object.entries({ document, window, ResizeObserver, MutationObserver,
 		requestAnimationFrame: (cb: () => void) => { frames.set(++nextFrame, cb); return nextFrame; },
