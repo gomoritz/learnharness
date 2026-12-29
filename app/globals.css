@@ -739,6 +739,51 @@ blockquote[data-streamdown="blockquote"] { padding-left: var(--lh-md-quote-inset
 	overflow-y: hidden;
 }
 
+/* The narrator's board: larger than prose, because it holds only formulas,
+   sketches and keywords. While the voice is on a lecture, everything it is
+   not talking about is dimmed: first whole blocks, then parts of a block. */
+.lh-narration { display: flex; flex-direction: column; gap: 1.25rem; padding-block: 0.25rem; }
+.lh-narration-block, .lh-mark { transition: opacity 0.35s; }
+.lh-narration[data-following] .lh-narration-block:not([data-lit]) { opacity: 0.25; }
+.lh-narration[data-following] .lh-board[data-focused-part] .lh-mark:not([data-lit]) { opacity: 0.25; }
+.lh-board {
+	--lh-board-yellow: light-dark(#9a6700, #ffd166);
+	--lh-board-red: light-dark(#c0392b, #ff8a73);
+	--lh-board-green: light-dark(#1a7f4b, #7be0ad);
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 0.75rem;
+	font-family: var(--font-prose);
+	font-size: 1.25rem;
+	font-weight: 600;
+	line-height: 1.4;
+}
+.lh-board p { white-space: pre-line; }
+.lh-board .lh-board-heading { font-size: 1.5rem; font-weight: 800; }
+.lh-board :is(ul, ol) { display: grid; gap: 0.375rem; padding-left: 1.5rem; }
+.lh-board ul { list-style: disc; }
+.lh-board ol { list-style: decimal; }
+.lh-board .katex-display { margin: 0; text-align: left; overflow: hidden; padding-block: 0.125rem; }
+.lh-board .katex-display > .katex { font-size: 1.5rem; text-align: left; }
+/* A block of the board's width, so that its overflow can be measured. */
+.lh-board .katex-display > .katex > .katex-html { display: block; width: 100%; }
+.lh-board table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.lh-board th { padding: 0.375rem 0.25rem; text-align: left; font-size: 0.9375rem; color: var(--muted-foreground); }
+.lh-board td { padding: 0.5rem 0.25rem; border-top: 1px solid var(--border); }
+.lh-board svg { display: block; width: 100%; max-width: 32rem; height: auto; }
+.lh-board svg text { fill: var(--foreground); font-weight: 600; }
+.lh-board svg .lh-board-f1, .lh-board svg .lh-board-f1 text { fill: var(--lh-board-yellow); }
+.lh-board svg .lh-board-f2, .lh-board svg .lh-board-f2 text { fill: var(--lh-board-red); }
+.lh-board svg .lh-board-f3, .lh-board svg .lh-board-f3 text { fill: var(--lh-board-green); }
+.lh-board svg .lh-board-grau { fill: var(--muted); }
+.lh-board svg text.lh-board-grau { fill: var(--muted-foreground); }
+.lh-board svg :is(.lh-board-s1, .lh-board-s2, .lh-board-s3, .lh-board-linie) { fill: none; stroke-width: 3; }
+.lh-board svg .lh-board-s1 { stroke: var(--lh-board-yellow); }
+.lh-board svg .lh-board-s2 { stroke: var(--lh-board-red); }
+.lh-board svg .lh-board-s3 { stroke: var(--lh-board-green); }
+.lh-board svg .lh-board-linie { stroke: var(--muted-foreground); stroke-width: 2; }
+@media (prefers-reduced-motion: reduce) { .lh-narration-block, .lh-mark { transition: none; } }
+
 /* Amos, 2026-12-11: move session inline code/math to the next line whole
  * when it fits a full line. When wider, wrap inside the same inline box
  * instead of scrolling. The first internal line shares the prose baseline.

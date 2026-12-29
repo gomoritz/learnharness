@@ -59,6 +59,8 @@ export interface ChatRecord {
 	extractions?: ExtractionRunUsage[];
 	/** Per-chat model/thinking overrides for the conversation agents. */
 	settings?: ChatSettings;
+	/** The narrator switch: the teacher lectures by voice and board. Absent = off. */
+	narrator?: boolean;
 	/** Durable clarification threads. Each explanation and associated check
 	 * shares one thread. Every main request appends new raw exchanges across
 	 * all threads; already-recorded teacher history is never rewritten. */

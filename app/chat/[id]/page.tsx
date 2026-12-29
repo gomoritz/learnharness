@@ -52,6 +52,7 @@ export default async function ChatPage({
 			// attach (busy shimmer + poll), never resurrect the stale record.
 			initiallyInFlight={inFlight}
 			initiallyCompacting={compactionInFlight(chat.id)}
+			initialNarrator={chat.narrator === true}
 		/>
 	);
 }

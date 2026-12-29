@@ -15,6 +15,7 @@
  * (plugin problems, and practice thinking in the learner record).
  */
 
+import { narrationToMarkdown } from "./narration.ts";
 import { fromMarkdown } from "mdast-util-from-markdown";
 import { mathFromMarkdown } from "mdast-util-math";
 import { math } from "micromark-extension-math";
@@ -276,7 +277,7 @@ function toolResultBody(result: ToolResultMessage, ctx?: MarkdownContext): { hea
 			body.push(`**Confidence:** ${out.confidence}%`);
 		}
 		appendThinking(body, out, learnerRecord);
-		if (isChoice && typeof presented?.explanation === "string" && presented.explanation.trim()) body.push("**Explanation:**", { quotedText: presented.explanation });
+		if (isChoice && typeof presented?.explanation === "string" && presented.explanation.trim()) body.push("**Explanation:**", { quotedText: narrationToMarkdown(presented.explanation) });
 		if (!isChoice && typeof presented?.committed === "string" && presented.committed.trim()) body.push("**The answer:**", { quotedText: presented.committed });
 		return { heading, body };
 	}
@@ -364,7 +365,7 @@ export function messageMarkdown(
 		}
 	} else if (role === "assistant") {
 		for (const text of userFacingTextOf((message as { content: unknown }).content, ctx?.failedOutputCalls ?? failedOutputCallIds([message]))) {
-			parts.push(`### Teacher${anchor}\n\n${text.trim()}`);
+			parts.push(`### Teacher${anchor}\n\n${narrationToMarkdown(text).trim()}`);
 		}
 		if (message.role === "assistant" && Array.isArray(message.content)) {
 			for (const [contentIndex, block] of message.content.entries()) {

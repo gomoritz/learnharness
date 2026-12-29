@@ -49,6 +49,7 @@ export function StatsBar({
 	cliContextWindow = null,
 	pricing,
 	dictationSlot,
+	narratorSlot,
 	chatId,
 	leadingSlot,
 	onModelChange,
@@ -73,6 +74,8 @@ export function StatsBar({
 	 *  button lives there, and while recording the meter unfurls to fill
 	 *  whatever width the row has (owner placement). */
 	dictationSlot?: ReactNode;
+	/** The session's narrator switch, an icon button before the model control. */
+	narratorSlot?: ReactNode;
 	/** The row's LEFT edge (practice sessions, 2026-10-04): the home
 	 *  composer's teach | practice switch rides here — before the session
 	 *  data (which renders nothing pre-chat on that surface). */
@@ -91,7 +94,7 @@ export function StatsBar({
 	// Query the fixed dock width, not the reflowed row. The row budget is
 	// its padding/gaps, both pills' chrome + borders, and their mono labels
 	// (including the two carets). Then add the mic and stats allowances.
-	const rowRem = 5.875;
+	const rowRem = 5.875 + (narratorSlot ? 2.5 : 0); // the switch and its gap
 	// A catalog can hydrate a longer thinking label for the same model
 	// than the first-paint record knows. Reserve all built-in spellings so
 	// that never squeezes the mic or moves a breakpoint after paint.
@@ -251,6 +254,7 @@ export function StatsBar({
 			{/* Stretch dictation against the picker pair, not the wrapped stats. */}
 			<div className="lh-composer-actions">
 				{dictationSlot && <div className="lh-composer-dictation">{dictationSlot}</div>}
+				{narratorSlot}
 				<ModelControl chatId={chatId} onModelChange={modelChanged} seed={seed} onFit={updateFit} />
 			</div>
 		</div>

@@ -174,8 +174,8 @@ for (const asset of [
 	"public/worklets/pcm-capture.js",
 	"public/plugin-authoring/learnharness-plugins.zip",
 	"src/agent/system-prompt.md",
-	// Same fragment grammar as src/core/prompt-segments.ts; all five roles/appendices.
-	...["teacher", "prober", "practice", "shared", "side-chat"].flatMap((dir) => sourceFiles(`${promptDir}/${dir}`, /^\d+-[\w.-]+\.md$/)),
+	// Same fragment grammar as src/core/prompt-segments.ts; all roles/appendices.
+	...["teacher", "prober", "practice", "shared", "side-chat", "narrator"].flatMap((dir) => sourceFiles(`${promptDir}/${dir}`, /^\d+-[\w.-]+\.md$/)),
 	// All runtime imports select the explicit legacy .mjs subpath, not the
 	// package's default main. The worker is also a relative .mjs import.
 	`${pdfjs}/legacy/build/pdf.mjs`, `${pdfjs}/legacy/build/pdf.worker.mjs`,

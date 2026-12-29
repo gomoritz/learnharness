@@ -6,7 +6,7 @@ import { QUESTION_NEUTRAL_STATUS_COLOR, QUESTION_TRANSCRIPT_CARD, QuestionDisclo
 import { TranscriptChevron, TranscriptSummary } from "@/components/transcript-entry";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { questionCardLabel } from "@/components/question-dock";
-import {
+import { narrationToMarkdown,
 	displayedOptionLetter, normalizeOptions, parseAskInput, parseExplainInput, parseQuizInput, questionDisplayOptions,
 	type QuestionAnswerData,
 } from "@/src/core";
@@ -64,6 +64,6 @@ export function DismissedNativeQuestionCard({ answer, input, toolCallId, toolNam
 		question={source?.question ?? answer.questionText}
 		details={source?.details}
 		options={options}
-		explanation={quiz?.explanation ?? answer.explanation}
+		explanation={narrationToMarkdown(quiz?.explanation ?? answer.explanation ?? "") || undefined}
 	/>;
 }

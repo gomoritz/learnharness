@@ -11,7 +11,9 @@ import { QUESTION_NEUTRAL_STATUS_COLOR, QUESTION_TRANSCRIPT_CARD, QuestionDisclo
 import { PathText } from "@/components/file-path-chip";
 import { ToolContentResponse } from "@/components/ai-elements/message";
 import type { QuestionAnswerData } from "@/src/core";
-import { answeredOptionLetters, answerForPresentation, parseAskInput, parseQuizInput } from "@/src/core";
+import { answeredOptionLetters, answerForPresentation, parseAskInput, parseNarration, parseQuizInput } from "@/src/core";
+import { NarrationView } from "@/components/narration-view";
+import { explanationLectureKey } from "@/components/use-narrator";
 import { useAppearance } from "@/components/settings/appearance";
 import { questionCardLabel, questionCardStandIn } from "@/components/question-dock";
 import {
@@ -142,6 +144,7 @@ function AnsweredQuestion({ answer: savedAnswer, input, toolCallId }: AnsweredCa
 	const askInput = answer.kind === "ask" ? parseAskInput(input) : undefined;
 	const parsedDetails = askInput?.details ?? (answer.kind === "quiz" ? parseQuizInput(input)?.details : undefined);
 	const descByIndex = new Map((askInput?.options ?? []).map((o, i) => [i + 1, o.description]));
+	const explained = isQuiz && answer.explanation ? parseNarration(answer.explanation) : null;
 	const freeForm = !isQuiz && !askInput?.options?.length && !answer.options?.length && !answer.other;
 
 	return (
@@ -246,7 +249,9 @@ function AnsweredQuestion({ answer: savedAnswer, input, toolCallId }: AnsweredCa
 				/>
 			)}
 
-			{isQuiz && answer.explanation && <QuestionDisclosure label="Why" text={answer.explanation} />}
+			{isQuiz && answer.explanation && (explained && toolCallId
+				? <div className="mt-3" data-testid="narrated-explanation"><NarrationView lectureKey={explanationLectureKey(toolCallId)} narration={explained} /></div>
+				: <QuestionDisclosure label="Why" text={answer.explanation} />)}
 			{isExplain && typeof answer.committed === "string" && answer.committed.trim()
 				&& <QuestionDisclosure label="Answer" text={answer.committed} />}
 		</div>

@@ -79,6 +79,7 @@ function withPayload(test: (fixture: {
 			"src/agent/prompts/teacher/20-teaching.md", "src/agent/prompts/prober/10-probe-doctrine.md",
 			"src/agent/prompts/practice/00-base.md", "src/agent/prompts/shared/10-voice.md",
 			"src/agent/prompts/side-chat/00-base.md", "src/agent/prompts/side-chat/90-style.md",
+			"src/agent/prompts/narrator/00-lecture.md",
 			"src/agent/image-processing/resize-worker.mjs", "src/agent/image-processing/learner-image-worker.mjs",
 			"node_modules/pdfjs-dist/standard_fonts/FoxitFixed.pfb",
 			"node_modules/@puppeteer/browsers/lib/browser-data/browser-data.js",

@@ -50,6 +50,8 @@ import { createDockMorph, createDockWidthMorph } from "@/components/dock-morph";
 import { useAppearance } from "@/components/settings/appearance";
 import { dockContainerMax, layoutFontKey, questionCardGeometry, rootRem, type QuestionLayout } from "@/components/question-layout";
 import { QueuedSteersBody, type QueuedSteerLine } from "@/components/queued-steers";
+import { NarrationView, NarratorControls, NarratorSwitch } from "@/components/narration-view";
+import { NarratorContext, useNarrator } from "@/components/use-narrator";
 import { DictationBar, finishDictation, joinDictation, useDictation, type Dictation } from "@/components/dictation";
 import { TopBarRecordingSign } from "@/components/recording-sign";
 import { useFieldCycle } from "@/components/field-cycle";
@@ -61,6 +63,7 @@ import { useServerEvent, useServerResync } from "@/components/server-events";
 import {
 	isProviderKeyRefusal,
 	firstSourceTextParts,
+	parseNarration,
 	firstTeachingStepByNode,
 	cliContextWindowOf,
 	messageAnchorId,
@@ -288,6 +291,7 @@ export function Chat({
 	initialPrompt,
 	initiallyInFlight,
 	initiallyCompacting = false,
+	initialNarrator = false,
 	initialConfigured = false,
 	kind = "teach",
 	initialShape,
@@ -325,6 +329,8 @@ export function Chat({
 	 * compaction-changed event already fired). The transcript spinner
 	 * and send gates key on it. */
 	initiallyCompacting?: boolean;
+	/** The session's saved narrator switch. */
+	initialNarrator?: boolean;
 	/** slotsConfigured(server record) — the persistent setup CTA keys on
 	 *  it (BYOK, owner 2026-09-22). The server gate stays the truth; this
 	 *  only decides whether the pill rides the composer. */
@@ -761,7 +767,15 @@ export function Chat({
 	// A pending question can never precede its phase's seam in the transcript (the teacher's turn
 	// ends at the question call), so the session's current phase IS the
 	// question's phase.
-	const requiresReveal = pendingPlugin ? !pluginDismissOnly && pluginQuestionNeedsReveal(pendingPlugin) : pending !== null && questionNeedsReveal(pending.tool, pending.input, phaseAt3(messages));
+	const narrator = useNarrator({ chatId, initialEnabled: initialNarrator, messages, activePartId: activeMarkdownPartId, running: busy });
+	const { snapshot: narratorSnapshot, playFrom: playLecture } = narrator;
+	const narratorView = useMemo(() => ({ snapshot: narratorSnapshot, playFrom: playLecture }), [narratorSnapshot, playLecture]);
+	// A question that arrives while the voice still speaks waits behind the
+	// reveal, whatever its role: opened, it would cover the board.
+	const [spokenOver, setSpokenOver] = useState<{ key: string | null; gated: boolean }>({ key: null, gated: false });
+	const arrivingKey = pending?.key ?? null;
+	if (spokenOver.key !== arrivingKey) setSpokenOver({ key: arrivingKey, gated: arrivingKey !== null && narratorSnapshot.key !== null });
+	const requiresReveal = spokenOver.gated && spokenOver.key === arrivingKey ? true : pendingPlugin ? !pluginDismissOnly && pluginQuestionNeedsReveal(pendingPlugin) : pending !== null && questionNeedsReveal(pending.tool, pending.input, phaseAt3(messages));
 
 	/* The READING-THINKING channel (owner 2026-10-03): a draft field for
 	 * thinking while reading the teaching prose, mounted while a check waits
@@ -1176,6 +1190,9 @@ export function Chat({
 		error: recording.destinationId === "main" ? recording.error : null,
 		blocked: recording.destinationId !== "main" && recording.active,
 	};
+	// The voice must not talk into the open microphone.
+	const holdNarrator = narrator.hold;
+	useEffect(() => recording.active ? holdNarrator() : undefined, [recording.active, holdNarrator]);
 	/* When a dictation run ends, the bare composer takes focus (owner
 	 * 2026-10-01) — the hands are already on the keyboard from the stop.
 	 * Falling edge of `active` only (idle→idle never focuses), and ONLY the
@@ -2020,10 +2037,11 @@ export function Chat({
 				const sourceId = textPartMessageId(part.id);
 				const jumpId = sourceTextJumpId(part, sourceTextParts);
 				const blank = !part.text?.trim();
+				const narration = part.id && part.text ? parseNarration(part.text, streaming) : null;
 				return entry(
 					<div id={jumpId ? messageAnchorId(jumpId) : undefined} data-source-message-id={sourceId ?? undefined} className="lh-source-passage" data-transcript-anchor={blank ? "" : undefined}
 						data-transcript-entry-text={blank ? undefined : ""}>
-						{!blank && <MessageResponse streaming={streaming}>{part.text}</MessageResponse>}
+						{!blank && (narration ? <NarrationView lectureKey={part.id!} narration={narration} /> : <MessageResponse streaming={streaming}>{part.text}</MessageResponse>)}
 					</div>, blank ? "anchor" : "prose", blank ? undefined : "message",
 				);
 			}
@@ -2257,6 +2275,7 @@ export function Chat({
 		>
 		<JobsContext.Provider value={jobs}>
 		<SavedDispatchReturnsContext.Provider value={dispatchReturns}>
+		<NarratorContext.Provider value={narratorView}>
 		<CitationActionsContext.Provider value={citationActions}>
 		{/* The session surface: the transcript column (header + scroller) and
 		    the plan-tree panel as full-height SIBLINGS — the panel spans top to
@@ -2465,6 +2484,7 @@ export function Chat({
 					plan={hasPlan ? <PlanMarginalia messages={messages} /> : undefined}
 					onOpenPlan={openPlan}
 					requiresReveal={requiresReveal}
+					onReveal={narrator.hold}
 					readingThinking={readingThinkingSeed.value}
 					readingThinkingRevision={readingThinkingSeed.revision}
 					onReadingThinking={(value) => { applyReadingThinking(value); if (pendingPlugin) pluginQuestionDraft(pendingPlugin).readingThinking = value; }}
@@ -2477,6 +2497,8 @@ export function Chat({
 					dictationSlot={<DictationBar dictation={dictation} disabled={pluginOwnsDock && (pluginDismissOnly || !pluginMicAvailable)} />}
 					dictationCancel={dictation.cancel}
 					queuedSteers={visibleQueuedSteers(steerQueue, nativeMessages)}
+					narratorControls={<NarratorControls narrator={narrator} />}
+					narratorSwitch={shape === "teaching" ? <NarratorSwitch narrator={narrator} /> : undefined}
 					setupCta={
 						zeroKeys ? (
 							<ZeroKeysPill onOpen={() => setSetupOpen(true)} />
@@ -2627,6 +2649,7 @@ export function Chat({
 				onFilters={setStructureFilters} onJump={followStructure} />, structurePanel.root)}
 		</div>
 		</CitationActionsContext.Provider>
+		</NarratorContext.Provider>
 		</SavedDispatchReturnsContext.Provider>
 		</JobsContext.Provider>
 		</SessionMermaidContext.Provider>
@@ -2791,7 +2814,7 @@ export function DockOverlay({
 	practice, pluginPractice,
 	compactionRunning,
 	onSubmitThinking,
-	requiresReveal,
+	requiresReveal, onReveal,
 	readingThinking,
 	readingThinkingRevision,
 	onReadingThinking,
@@ -2811,6 +2834,7 @@ export function DockOverlay({
 	dictationCancel,
 	setupCta,
 	queuedSteers,
+	narratorControls, narratorSwitch,
 }: {
 	viewReader?: SessionInputViewReader;
 	viewTargets?: SessionViewTargets;
@@ -2855,6 +2879,8 @@ export function DockOverlay({
 	onSubmitThinking: (text: string) => void;
 	/** Teach-phase pending question: arrives collapsed behind the reveal button (W5). */
 	requiresReveal: boolean;
+	/** He opened the waiting question: the narrator pauses, he reads now. */
+	onReveal?: () => void;
 	/** The reading-thinking draft (owner 2026-10-03) — owned by ChatView so
 	 *  the submit + dismissal seams (outside this overlay) can merge it. */
 	readingThinking: string;
@@ -2890,6 +2916,9 @@ export function DockOverlay({
 	/** The queued-steer indicator's lines (composer steering, 2026-10-03):
 	 *  already filtered by visibleQueuedSteers — only undrained steers. */
 	queuedSteers: QueuedSteerLine[];
+	/** The narrator: its playback controls above the shell, its switch in the stats row. */
+	narratorControls?: React.ReactNode;
+	narratorSwitch?: React.ReactNode;
 	/** The persistent setup CTA (BYOK, owner 2026-09-22): the same pill
 	 *  home and /chat/new carry, above the composer while slots are unset. */
 	setupCta?: React.ReactNode;
@@ -3237,6 +3266,7 @@ export function DockOverlay({
 		});
 	};
 	const expandAndReveal = () => {
+		if (revealPending) onReveal?.();
 		setRevealed(true); // the teach-check invitation was accepted (W5)
 		setExpanded(true);
 		void suppressFoldDuringReveal();
@@ -3347,6 +3377,7 @@ export function DockOverlay({
 					    rounding starts, truncated, no background, no container. A
 					    line dies when its card lands (visibleQueuedSteers). */}
 					<QueuedSteersBody steers={queuedSteers} />
+					{narratorControls}
 					{/* The reading-thinking field (owner 2026-10-03): mounted while a
 					    teach-phase check waits — the same cue that collapses it. It
 					    claims dictated speech until the learner reveals the check
@@ -3446,6 +3477,7 @@ export function DockOverlay({
 						cliContextWindow={cliContextWindow}
 						pricing={pricing}
 						dictationSlot={dictationSlot}
+						narratorSlot={narratorSwitch}
 						chatId={chatId}
 						onModelChange={onModelChange}
 					/>

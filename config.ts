@@ -31,6 +31,8 @@ export const PATHS = {
 	graph: path.join(/* turbopackIgnore: true */ DATA_ROOT, "graph"),
 	/** Files attached from a client without local paths (src/server/uploads.ts). */
 	uploads: path.join(/* turbopackIgnore: true */ DATA_ROOT, "uploads"),
+	/** Generated narrator clips (src/server/narration.ts). A cache: safe to delete. */
+	narration: path.join(/* turbopackIgnore: true */ DATA_ROOT, "narration"),
 	/** Debug artifacts (env-gated): data/debug/provider-events/<chatId>.jsonl
 	 * raw provider stream recordings (src/agent/provider-events.ts). */
 	debug: path.join(/* turbopackIgnore: true */ DATA_ROOT, "debug"),

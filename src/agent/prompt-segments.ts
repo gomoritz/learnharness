@@ -45,6 +45,13 @@ export const SAVED_SESSION_EVIDENCE_SEGMENT = `shared/${SAVED_SESSION_EVIDENCE_F
 const PRACTICE_SHARED_FRAGMENTS = ["10-voice.md", "15-accuracy.md", "16-mental-model.md", "17-learning-evidence.md",
 	SAVED_SESSION_EVIDENCE_FILE, "35-side-conversations.md", "40-formatting.md"];
 
+/** The lecture format, added after the teacher's segments while the session's
+ *  narrator is on. It mirrors the parser in core/narration.ts, so it is not an
+ *  editable segment. */
+export function narratorPrompt(): string {
+	return fs.readFileSync(path.join(PROMPTS_DIR, "narrator", "00-lecture.md"), "utf-8").trim();
+}
+
 /** Absolute path for an override file (unchecked — validate first). */
 function overrideFileFor(segmentPath: string): string {
 	return path.join(PROMPTS_OVERRIDE_DIR, ...segmentPath.split("/"));

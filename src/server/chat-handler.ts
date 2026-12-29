@@ -1002,6 +1002,7 @@ export async function handleChatInput(
 		// point as the tool delta — the agent layer composes the system
 		// prompt fresh per turn, swapping in any enabled override segments.
 		promptSwitches: effective.agent.prompts,
+		narrator: record.narrator === true,
 		// The session's kind (stage B): plugin kinds bring their phase prompts
 		// and native tool delta; every plugin contribution sees the exact id.
 		sessionKind: agentSessionKind(sessionKind),

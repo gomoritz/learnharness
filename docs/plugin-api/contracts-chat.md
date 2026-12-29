@@ -167,6 +167,7 @@ export interface ChatRecord {
     turns?: TurnUsage[];
     extractions?: ExtractionRunUsage[];
     settings?: ChatSettings;
+    narrator?: boolean;
     sideChats?: SideChatThread[];
     version?: number;
 }
@@ -187,6 +188,7 @@ export interface ChatRecord {
 - [turns](#chatrecord-turns)
 - [extractions](#chatrecord-extractions)
 - [settings](#chatrecord-settings)
+- [narrator](#chatrecord-narrator)
 - [sideChats](#chatrecord-sidechats)
 - [version](#chatrecord-version)
 
@@ -270,6 +272,14 @@ Per-chat model/thinking overrides for the conversation agents.
 
 ```ts
 settings?: ChatSettings;
+```
+
+### ChatRecord narrator
+
+The narrator switch: the teacher lectures by voice and board. Absent = off.
+
+```ts
+narrator?: boolean;
 ```
 
 ### ChatRecord sideChats

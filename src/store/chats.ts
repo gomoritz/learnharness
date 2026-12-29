@@ -397,6 +397,15 @@ function saveSettings(id: string, settings: ChatSettings): void {
 	writeChat(record, "metadata");
 }
 
+/** Persist the session's narrator switch (absent = off). */
+function saveNarrator(id: string, enabled: boolean): void {
+	const record = getStoredChat(id);
+	if (!record) throw new Error(`Chat not found: ${id}`);
+	if (enabled) record.narrator = true;
+	else delete record.narrator;
+	writeChat(record, "metadata");
+}
+
 /** Rename a session (the header's click-to-edit title, 2026-09-17). Like
  * saveSettings, a rename is NOT conversation activity: updatedAt stays put
  * so sidebar order never churns. Same fallback as createChat — the empty
@@ -487,6 +496,7 @@ export const chatStore: ChatStore = {
 	saveImageSnapshot,
 	saveTree,
 	saveSettings,
+	saveNarrator,
 	renameChat,
 	deleteChat,
 	appendTurnUsage,
