@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { NarratorPlayer, type Lecture, type NarratorAudio } from "../components/narration-player.ts";
+import { lecturesOf } from "../components/use-narrator.ts";
+import type { LhViewMessage } from "../src/core/index.ts";
 
 class FakeAudio implements NarratorAudio {
 	src = ""; loop = false; paused = true; currentTime = 0; playbackRate = 1; defaultPlaybackRate = 1;
@@ -151,4 +153,30 @@ test("switched off, nothing plays by itself, but an old lecture can be replayed"
 	assert.equal(audio.src, "Eins.");
 	player.setTempo(1.5);
 	assert.ok(audio.playbackRate > 1.5);
+});
+
+test("saving or replaying a streamed lecture does not start it again", async (t) => {
+	const { audio, player, update } = setup();
+	t.after(() => player.dispose());
+	const reply = (id: string, text: string): LhViewMessage[] => [{ id, role: "assistant", parts: [{ type: "text", id: `${id}-t0`, text }] }];
+	const written = "@say\nEins.\n@say\nZwei.\n@say\nDrei.";
+	update([]);
+	update(lecturesOf(reply("c_live", written), "c_live-t0"), { running: true });
+	await settle();
+	audio.end();
+	// The connection drops between two passages; the replay streams it under a new id.
+	update([], { running: true });
+	await gap();
+	update(lecturesOf(reply("c_replay", "@say\nEins.\n@say"), "c_replay-t0"), { running: true });
+	update(lecturesOf(reply("c_replay", written), "c_replay-t0"), { running: true });
+	await settle();
+	assert.deepEqual(audio.heard, ["Eins.", "Zwei."]);
+	// The turn ends while the voice still speaks; the saved message has its own id.
+	update(lecturesOf(reply("msg_saved", written), undefined));
+	audio.end();
+	await gap();
+	audio.end();
+	await gap();
+	assert.deepEqual(audio.heard, ["Eins.", "Zwei.", "Drei."]);
+	assert.equal(player.getSnapshot().status, "idle");
 });

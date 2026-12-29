@@ -8,17 +8,25 @@ const TEMPO_KEY = "lh:narrator-tempo";
 
 export const explanationLectureKey = (toolCallId: string) => `explanation:${toolCallId}`;
 
+/** A lecture and the text part it was read from. */
+export interface TranscriptLecture extends Lecture {
+	partId?: string;
+}
+
 /** Every lecture of the transcript: the teacher's prose, and the explanation
- *  of each quiz, held back until he has answered it. */
-export function lecturesOf(messages: readonly LhViewMessage[], activePartId: string | undefined): Lecture[] {
-	const lectures: Lecture[] = [];
+ *  of each quiz, held back until he has answered it. Prose is known by its
+ *  place: a part's id changes when its turn is saved or replayed, but the
+ *  transcript only grows. */
+export function lecturesOf(messages: readonly LhViewMessage[], activePartId: string | undefined): TranscriptLecture[] {
+	const lectures: TranscriptLecture[] = [];
+	let place = 0;
 	for (const message of messages) {
 		if (message.role !== "assistant") continue;
 		for (const part of message.parts) {
 			if (part.type === "text" && part.id && part.text) {
 				const streaming = part.id === activePartId;
 				const narration = parseNarration(part.text, streaming);
-				if (narration) lectures.push({ key: part.id, says: narration.says, complete: !streaming });
+				if (narration) lectures.push({ key: `prose:${place++}`, partId: part.id, says: narration.says, complete: !streaming });
 			} else if (part.type === "tool-quiz" && part.toolCallId && (part.state === "input-available" || part.state === "output-available")) {
 				const answer = part.state === "output-available" ? part.output as QuestionAnswerData | undefined : undefined;
 				if (answer?.dismissed) continue;
@@ -82,6 +90,8 @@ export interface Narrator {
 	step(direction: -1 | 1): void;
 	cycleTempo(): void;
 	playFrom(key: string, index: number): void;
+	/** Text part id to lecture key. */
+	lectureKeys: ReadonlyMap<string, string>;
 }
 
 /** What a lecture in the transcript needs to follow the voice. */
@@ -114,6 +124,7 @@ export function useNarrator({ chatId, initialEnabled, messages, activePartId, ru
 	);
 
 	const lectures = useMemo(() => lecturesOf(messages, activePartId), [messages, activePartId]);
+	const lectureKeys = useMemo(() => new Map(lectures.flatMap(({ partId, key }) => partId ? [[partId, key] as const] : [])), [lectures]);
 	const inputs = useMemo(() => learnerInputsOf(messages), [messages]);
 	useEffect(() => { player?.update({ enabled, running, inputs, lectures }); }, [player, enabled, running, inputs, lectures]);
 
@@ -135,7 +146,7 @@ export function useNarrator({ chatId, initialEnabled, messages, activePartId, ru
 	}, [chatId]);
 
 	return {
-		enabled, saving, setEnabled, snapshot, error: saveError ?? snapshot.error,
+		enabled, saving, setEnabled, snapshot, lectureKeys, error: saveError ?? snapshot.error,
 		toggle: useCallback(() => player?.toggle(), [player]),
 		hold: useCallback(() => {
 			if (!player || !["playing", "waiting"].includes(player.getSnapshot().status)) return;

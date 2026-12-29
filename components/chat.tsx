@@ -768,7 +768,7 @@ export function Chat({
 	// ends at the question call), so the session's current phase IS the
 	// question's phase.
 	const narrator = useNarrator({ chatId, initialEnabled: initialNarrator, messages, activePartId: activeMarkdownPartId, running: busy });
-	const { snapshot: narratorSnapshot, playFrom: playLecture } = narrator;
+	const { snapshot: narratorSnapshot, playFrom: playLecture, lectureKeys } = narrator;
 	const narratorView = useMemo(() => ({ snapshot: narratorSnapshot, playFrom: playLecture }), [narratorSnapshot, playLecture]);
 	// A question that arrives while the voice still speaks waits behind the
 	// reveal, whatever its role: opened, it would cover the board.
@@ -2041,7 +2041,7 @@ export function Chat({
 				return entry(
 					<div id={jumpId ? messageAnchorId(jumpId) : undefined} data-source-message-id={sourceId ?? undefined} className="lh-source-passage" data-transcript-anchor={blank ? "" : undefined}
 						data-transcript-entry-text={blank ? undefined : ""}>
-						{!blank && (narration ? <NarrationView lectureKey={part.id!} narration={narration} /> : <MessageResponse streaming={streaming}>{part.text}</MessageResponse>)}
+						{!blank && (narration ? <NarrationView lectureKey={lectureKeys.get(part.id!) ?? part.id!} narration={narration} /> : <MessageResponse streaming={streaming}>{part.text}</MessageResponse>)}
 					</div>, blank ? "anchor" : "prose", blank ? undefined : "message",
 				);
 			}

@@ -7,7 +7,7 @@ import type { NarrationSay } from "@/src/core";
 
 /** A lecture as the player sees it. */
 export interface Lecture {
-	/** Stable identity: the transcript text part, or a question's explanation. */
+	/** Stable identity: its place in the transcript, or a question's explanation. */
 	key: string;
 	says: readonly NarrationSay[];
 	/** Its text is complete: no further passage follows. */
@@ -244,7 +244,8 @@ export class NarratorPlayer {
 		if (this.onAir) return true;
 		if (this.snapshot.key !== null) {
 			const lecture = this.lectures.get(this.snapshot.key);
-			if (!lecture || (lecture.complete && this.snapshot.index >= lecture.says.length)) this.set({ key: null, index: 0, status: "idle" });
+			// A replayed turn is missing for a moment: wait for it to come back.
+			if (lecture ? lecture.complete && this.snapshot.index >= lecture.says.length : !this.running) this.set({ key: null, index: 0, status: "idle" });
 		}
 		if (this.snapshot.key === null && this.snapshot.queued.length) {
 			const [key, ...queued] = this.snapshot.queued;
