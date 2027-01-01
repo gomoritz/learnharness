@@ -304,13 +304,7 @@ body {
 	outline: 1px solid var(--color-ring);
 	outline-offset: -2px;
 }
-.lh-composer-dictation > button { padding-inline: 0.75rem; }
-/* Error copy remains in the accessible name and hint; the red mic and
-   short label cannot grow the lane. */
-.lh-composer-dictation [data-dictation-error] > svg { color: var(--color-destructive); }
-.lh-composer-dictation .lh-dictate-error { display: none; }
-.lh-composer-dictation .lh-dictate-retry { display: inline; }
-
+.lh-composer-dictation .lh-dictation-idle { padding-inline: 0.75rem; }
 .lh-composer-stats { flex: none; }
 .lh-composer-summary { display: block; }
 .lh-composer-stats-full {
@@ -336,7 +330,7 @@ body {
 }
 
 @container lh-composer-layout style(--lh-composer-mic: icon) {
-	.lh-composer-dictation > button { padding-inline: 0; }
+	.lh-composer-dictation .lh-dictation-idle { padding-inline: 0; }
 	.lh-dictate-label { display: none; }
 }
 
@@ -356,7 +350,8 @@ body {
 		gap: var(--lh-composer-tight-gap);
 		align-items: stretch;
 	}
-	.lh-composer-dictation > :is(button, [data-testid="dictation-bar"]) {
+	.lh-composer-dictation .lh-dictation-idle,
+	.lh-composer-dictation > [data-testid="dictation-bar"] {
 		align-self: stretch;
 		height: auto;
 	}
@@ -818,7 +813,7 @@ blockquote[data-streamdown="blockquote"] { padding-left: var(--lh-md-quote-inset
  * keep the normal line spacing and let the padded box hug its content. */
 [data-session-surface] :is(
 	:not(.katex-display) > .katex:not(.lh-nobreak *):has(> .katex-html > .katex-base:only-child),
-	.lh-nobreak:has(> .katex:only-child > .katex-html > .katex-base:only-child, > :only-child .katex > .katex-html > .katex-base:only-child)
+	.lh-nobreak:has(> .lh-nobreak-flow > .katex:only-child > .katex-html > .katex-base:only-child, > .lh-nobreak-flow > :only-child .katex > .katex-html > .katex-base:only-child)
 ):not(:where([data-question-preview] *)) {
 	overflow-x: auto;
 	overflow-y: hidden;
@@ -844,31 +839,23 @@ blockquote[data-streamdown="blockquote"] { padding-left: var(--lh-md-quote-inset
 	margin: -0.5em -0.2em;
 	max-width: calc(100% + 0.4em);
 }
-/* Safari has no baseline-source: there an inline-block that scrolls sits on
- * its bottom edge, which lifts the formula above the text. An inline flexbox
- * keeps its first line's baseline even when it scrolls. A punctuation group
- * can't be one, or its punctuation would stay beside the first line of a
- * wrapped formula. Paint containment holds in any overflow instead and leaves
- * the baseline alone. A formula that can only scroll does so itself, leaving
- * room for the punctuation. */
+/* The extra span generates no box unless a session needs the fallback. */
+.lh-nobreak-flow {
+	display: contents;
+}
+/* Without baseline-source, a scrolling inline-block aligns its bottom edge
+ * with the prose baseline. Inline flex exposes its child's first baseline
+ * without giving up the scrollport. Keep math and punctuation in ONE flex
+ * item so they still wrap together and the closing marks follow the last line.
+ * This covers the whole session: single formulas scroll in question cards too. */
 @supports not (baseline-source: first) {
-	[data-session-surface] :not(.katex-display) > .katex:not(.lh-nobreak *, :where([data-question-preview] *, [data-question-measure-unwrapped] *)) {
+	[data-session-surface] :is(:not(.katex-display) > .katex:not(.lh-nobreak *), .lh-nobreak:has(.katex)):not(:where([data-question-preview] *, [data-question-measure-unwrapped] *)) {
 		display: inline-flex;
-	}
-	[data-session-surface] .lh-transcript-column .lh-nobreak:has(.katex):not(:where([data-question-preview] *, [data-question-measure-unwrapped] *)) {
-		overflow: visible;
-		contain: paint;
-	}
-	[data-session-surface] .lh-nobreak:has(> .katex:only-child > .katex-html > .katex-base:only-child, > :only-child .katex > .katex-html > .katex-base:only-child):not(:where([data-question-preview] *, [data-question-measure-unwrapped] *)) {
-		display: inline;
 
-		& .katex {
-			display: inline-flex;
-			overflow-x: auto;
-			overflow-y: hidden;
-			padding: 0.5em 0.2em;
-			margin: -0.5em -0.2em;
-			max-width: calc(100% - 1em);
+		/* Wrap to the scrollport's width even when one piece still overflows. */
+		& > :is(.katex-html, .lh-nobreak-flow) {
+			display: block;
+			min-inline-size: 0;
 		}
 	}
 }
@@ -1249,7 +1236,7 @@ blockquote[data-streamdown="blockquote"] { padding-left: var(--lh-md-quote-inset
 	margin-left: auto;
 	margin-right: -0.5rem;
 }
-.lh-electron [data-right-panel-header] > header {
+.lh-electron [data-right-panel-last] > header {
 	padding-right: calc(0.75rem + var(--lh-wco-right, 0px));
 }
 /* A visible main-column reveal means the companion is absent and the
